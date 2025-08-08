@@ -34,7 +34,7 @@ async function run() {
     // Connect the client to the server	(optional starting in v4.7)
     await client.connect();
 
-    app.get("/", (req, res)=>{
+    app.get("/", (req, res) => {
       return res.send("Hello Sir")
     })
 
@@ -50,6 +50,20 @@ async function run() {
       }
 
       const result = await usersCollection.insertOne(req.body);
+      res.send(result)
+    })
+
+    // Update user information
+    app.patch("/updateUser", async (req, res) => {
+      const filter = { email: req.body.email }
+
+      const updateDoc = {
+        $set: {
+          username: req.body.username,
+          profilePicture: req.body.profilePicture,
+        }
+      }
+      const result = await usersCollection.updateOne(filter, updateDoc)
       res.send(result)
     })
 
