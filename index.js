@@ -12,7 +12,39 @@ const port = process.env.PORT || 5000;
 app.use(cors());
 app.use(express.json());
 
+// firebase admin setup
+var admin = require("firebase-admin");
 
+var serviceAccount = require("./firebase_secrate_key.json");
+
+admin.initializeApp({
+  credential: admin.credential.cert(serviceAccount)
+});
+
+
+const verifyToken = async (req, res, next) => {
+  const authHeader = req.headers.authorization || "";
+  let idToken = null;
+
+  if (authHeader && authHeader.startsWith("Bearer ")) {
+    idToken = authHeader.split("Bearer ")[1].trim();
+  } else if (req.query && req.query.token) {
+    idToken = req.query.token;
+  }
+
+
+
+  if (!idToken) return res.status(401).json({ error: "No ID token provided" });
+
+  try {
+    const decodedToken = await admin.auth().verifyIdToken(idToken);
+    req.user = decodedToken;
+    next();
+  } catch (err) {
+    console.error("Token verification failed:", err);
+    return res.status(401).json({ error: "Unauthorized - invalid or expired token" });
+  }
+}
 
 
 
@@ -65,6 +97,13 @@ async function run() {
         }
       }
       const result = await usersCollection.updateOne(filter, updateDoc)
+      res.send(result)
+    })
+
+    // user information
+    app.get("/user", verifyToken, async (req, res) => {
+      const { email } = req.query;
+      const result = await usersCollection.findOne({ email })
       res.send(result)
     })
 

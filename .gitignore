@@ -1,3 +1,4 @@
 node_modules/
 .env
 PillPoint.code-workspace
+firebase_secrate_key.json
