@@ -1,7 +1,7 @@
 // Import dependencies
 const express = require('express');
 const cors = require('cors');
-const { MongoClient, ServerApiVersion } = require('mongodb');
+const { MongoClient, ServerApiVersion, ObjectId } = require('mongodb');
 require('dotenv').config();
 
 // Initialize Express app
@@ -61,6 +61,7 @@ const client = new MongoClient(uri, {
 
 // Users Collection:
 const usersCollection = client.db("PillPoint").collection("users");
+const categoryCollection = client.db("PillPoint").collection("category");
 
 
 async function run() {
@@ -106,6 +107,55 @@ async function run() {
       const result = await usersCollection.findOne({ email })
       res.send(result)
     })
+
+    // All Users 
+    app.get("/users", verifyToken, async (req, res) => {
+      const { email } = req.query;
+
+      const adminUser = await usersCollection.findOne({
+        email: email,
+        userType: "Admin"
+      });
+
+      if (!adminUser) {
+        return res.status(403).send({ message: "Forbidden access" });
+      }
+
+      const result = await usersCollection.find().toArray();
+      res.send(result);
+    })
+
+    // Update User Type
+    app.patch("/userType", verifyToken, async (req, res) => {
+      const filter = { email: req.body.email }
+      const updateType = {
+        $set: {
+          userType: req.body.UpdateUserType,
+        }
+      }
+      const result = await usersCollection.updateOne(filter, updateType)
+      res.send(result)
+    })
+
+
+    // Category APIs *********************************************************************************
+
+    app.post("/category", verifyToken, async (req, res) => {
+      const result = await categoryCollection.insertOne(req.body);
+      res.send(result);
+    })
+
+    app.get("/categories", verifyToken, async (req, res) => {
+      const result = await categoryCollection.find().toArray();
+      res.send(result)
+    })
+
+    app.delete("/categories", async (req, res) => {
+      const result = await categoryCollection.deleteOne({ _id: new ObjectId(req.query.id) })
+      res.send(result)
+    })
+
+
 
 
 
