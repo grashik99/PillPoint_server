@@ -62,6 +62,7 @@ const client = new MongoClient(uri, {
 // Users Collection:
 const usersCollection = client.db("PillPoint").collection("users");
 const categoryCollection = client.db("PillPoint").collection("category");
+const companyCollection = client.db("PillPoint").collection("company");
 
 
 async function run() {
@@ -145,7 +146,7 @@ async function run() {
       res.send(result);
     })
 
-    app.get("/categories", verifyToken, async (req, res) => {
+    app.get("/categories", async (req, res) => {
       const result = await categoryCollection.find().toArray();
       res.send(result)
     })
@@ -155,6 +156,17 @@ async function run() {
       res.send(result)
     })
 
+
+    // Company api ***********************************************************************************
+    app.post("/company",verifyToken, async (req, res) => {
+      const result = await companyCollection.insertOne(req.body);
+      res.send(result)
+    })
+
+    app.get("/company",async (req, res) => {
+      const result = await companyCollection.find().toArray();
+      res.send(result)
+    })
 
 
 
