@@ -71,7 +71,7 @@ async function run() {
     await client.connect();
 
     app.get("/", (req, res) => {
-      return res.send("Hello Sir")
+      return res.send("Hello Sir This from PillPoint")
     })
 
     // Create a user
@@ -182,8 +182,94 @@ async function run() {
       res.send(result)
     })
 
-    
+    app.get("/medicineByCate", async (req, res) => {
+      const { category } = req.query;
+      const filter = { category: category }
+      const result = await medicineCollection.find(filter).toArray()
+      res.send(result)
+    })
 
+    // medicine count 
+    app.get("/medicineCountsByCategory", async (req, res) => {
+      try {
+        const result = await medicineCollection.aggregate([
+          {
+            $group: {
+              _id: "$category", // Group by category name
+              count: { $sum: 1 } // Count number of docs
+            }
+          }
+        ]).toArray();
+
+        res.send(result);
+      } catch (error) {
+        console.error(error);
+        res.status(500).send({ message: "Error fetching data" });
+      }
+    });
+
+
+    // Cart APIs
+
+
+
+    app.put("/addtoCart", verifyToken, async (req, res) => {
+      const { userEmail, medicineId, quantity } = req.body;
+
+      try {
+        // check if medicine already in cart
+        const user = await usersCollection.findOne({
+          email: userEmail,
+          "cart.medicineId": medicineId,
+        });
+
+        let result;
+        if (user) {
+          // medicine already in cart → update quantity
+          result = await usersCollection.updateOne(
+            { email: userEmail, "cart.medicineId": medicineId },
+            { $inc: { "cart.$.quantity": quantity } } // increase quantity
+          );
+        } else {
+          // not in cart → push new item
+          result = await usersCollection.updateOne(
+            { email: userEmail },
+            { $push: { cart: { medicineId, quantity } } }
+          );
+        }
+
+        res.send({ success: true, result });
+      } catch (error) {
+        res.status(500).send({ success: false, error: error.message });
+      }
+    });
+
+
+    app.post("/cart/medicines", async (req, res) => {
+      try {
+        const cartItems = req.body; // [{ medicineId, quantity }, ...]
+
+        // Convert cart medicineId strings to ObjectId
+        const ids = cartItems.map(item => ObjectId.createFromHexString(item.medicineId));
+
+        // Get medicines matching those ids
+        const medicines = await medicineCollection.find({
+          _id: { $in: ids }
+        }).toArray();
+
+        // Merge medicine details + quantity from cart
+        const merged = medicines.map(med => {
+          const cartItem = cartItems.find(
+            item => item.medicineId === med._id.toString()
+          );
+          return { ...med, quantity: cartItem?.quantity || 0 };
+        });
+
+        res.send(merged);
+      } catch (error) {
+        res.status(500).send({ error: error.message });
+      }
+    });
 
 
 
