@@ -214,7 +214,7 @@ async function run() {
 
 
     app.put("/addtoCart", verifyToken, async (req, res) => {
-      const { userEmail, medicineId, quantity } = req.body;
+      const { userEmail, medicineId, cartQuantity } = req.body;
 
       try {
         // check if medicine already in cart
@@ -228,13 +228,13 @@ async function run() {
           // medicine already in cart → update quantity
           result = await usersCollection.updateOne(
             { email: userEmail, "cart.medicineId": medicineId },
-            { $inc: { "cart.$.quantity": quantity } } // increase quantity
+            { $inc: { "cart.$.cartQuantity": cartQuantity } } // increase quantity
           );
         } else {
           // not in cart → push new item
           result = await usersCollection.updateOne(
             { email: userEmail },
-            { $push: { cart: { medicineId, quantity } } }
+            { $push: { cart: { medicineId, cartQuantity } } }
           );
         }
 
@@ -247,7 +247,7 @@ async function run() {
 
     app.post("/cart/medicines", async (req, res) => {
       try {
-        const cartItems = req.body; // [{ medicineId, quantity }, ...]
+        const cartItems = req.body;
 
         // Convert cart medicineId strings to ObjectId
         const ids = cartItems.map(item => ObjectId.createFromHexString(item.medicineId));
@@ -262,7 +262,7 @@ async function run() {
           const cartItem = cartItems.find(
             item => item.medicineId === med._id.toString()
           );
-          return { ...med, quantity: cartItem?.quantity || 0 };
+          return { ...med, cartQuantity: cartItem?.cartQuantity || 0 };
         });
 
         res.send(merged);
@@ -270,6 +270,17 @@ async function run() {
         res.status(500).send({ error: error.message });
       }
     });
+
+
+    app.put("/user/cart/remove", async (req, res) => {
+      const { email, productId } = req.body;
+      const result = await usersCollection.updateOne({ email }, {
+        $pull: {
+          cart: { medicineId: productId }
+        }
+      })
+      res.send(result)
+    })
 
 
 
