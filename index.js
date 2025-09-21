@@ -1,6 +1,10 @@
 // Import dependencies
 const express = require('express');
 const cors = require('cors');
+const Stripe = require('stripe')
+const fs = require('fs');
+const PDFDocument = require('pdfkit');
+const path = require('path')
 const { MongoClient, ServerApiVersion, ObjectId } = require('mongodb');
 require('dotenv').config();
 
@@ -11,6 +15,9 @@ const port = process.env.PORT || 5000;
 // Middleware
 app.use(cors());
 app.use(express.json());
+
+// Payment api
+const stripe = new Stripe(process.env.STRIPE_SEC_KEY);
 
 // firebase admin setup
 var admin = require("firebase-admin");
@@ -64,6 +71,7 @@ const usersCollection = client.db("PillPoint").collection("users");
 const categoryCollection = client.db("PillPoint").collection("category");
 const companyCollection = client.db("PillPoint").collection("company");
 const medicineCollection = client.db("PillPoint").collection("medicine");
+const ordersCollection = client.db("PillPoint").collection("orders");
 
 
 async function run() {
@@ -282,8 +290,167 @@ async function run() {
       res.send(result)
     })
 
+    // Clear cart
+    app.put("/clear-cart", async (req, res) => {
+      try {
+        const { email } = req.body; // or from req.user if using JWT
+
+        if (!email) {
+          return res.status(400).send({ message: "Email is required" });
+        }
+
+        const result = await usersCollection.updateOne(
+          { email },
+          { $set: { cart: [] } }
+        );
+
+        if (result.modifiedCount > 0) {
+          res.send({ success: true, message: "Cart cleared successfully" });
+        } else {
+          res.send({ success: false, message: "Cart was already empty or user not found" });
+        }
+      } catch (error) {
+        console.error(error);
+        res.status(500).send({ success: false, message: "Internal server error" });
+      }
+    });
 
 
+
+
+
+
+    // stripe API
+    app.post("/create-payment-intent", async (req, res) => {
+      try {
+        const { amount } = req.body; // amount in cents (e.g. $10 = 1000)
+
+        const paymentIntent = await stripe.paymentIntents.create({
+          amount,
+          currency: "usd",
+          payment_method_types: ["card"],
+        });
+
+        res.send({
+          clientSecret: paymentIntent.client_secret,
+        });
+      } catch (error) {
+        res.status(500).send({ error: error.message });
+      }
+    });
+
+    // oders api
+
+    app.post("/orders", async (req, res) => {
+      const { email, amount, transactionId, items, status } = req.body;
+
+      // Save order in MongoDB
+      const order = { email, amount, transactionId, status, items, createdAt: new Date() };
+      await ordersCollection.insertOne(order);
+
+      // Ensure invoices folder exists
+      const invoicesDir = path.join(process.cwd(), "invoices");
+      if (!fs.existsSync(invoicesDir)) fs.mkdirSync(invoicesDir, { recursive: true });
+
+      const filePath = path.join(invoicesDir, `invoice_${transactionId}.pdf`);
+      const doc = new PDFDocument({ size: "A4", margin: 50 });
+
+      // Pipe to file
+      doc.pipe(fs.createWriteStream(filePath));
+
+      // ----- Header -----
+      doc
+        .image(path.join(process.cwd(), "assets/logo.png"), 50, 45, { width: 50 }) // optional logo
+        .fillColor("#444444")
+        .fontSize(20)
+        .text("PillPoint Pharmacy", 110, 57)
+        .fontSize(10)
+        .text("123 Main Street, Dhaka, Bangladesh", 200, 65, { align: "right" })
+        .text("Phone: +880 123 456 789", 200, 80, { align: "right" })
+        .text("Email: support@pillpoint.com", 200, 95, { align: "right" })
+        .moveDown();
+
+      // Invoice title
+      doc
+        .fontSize(20)
+        .text("INVOICE", { align: "center" })
+        .moveDown();
+
+      // Customer info
+      doc
+        .fontSize(12)
+        .text(`Transaction ID: ${transactionId}`)
+        .text(`Customer Email: ${email}`)
+        .text(`Date: ${new Date().toLocaleDateString()}`)
+        .moveDown();
+
+      // ----- Table Header -----
+      doc.fontSize(12);
+      const tableTop = 200;
+      const itemCodeX = 50;
+      const descriptionX = 100;
+      const quantityX = 300;
+      const unitPriceX = 370;
+      const lineTotalX = 450;
+
+      doc.text("No", itemCodeX, tableTop, { bold: true });
+      doc.text("Item", descriptionX, tableTop);
+      doc.text("Qty", quantityX, tableTop);
+      doc.text("Unit Price", unitPriceX, tableTop);
+      doc.text("Total", lineTotalX, tableTop);
+
+      let i = 0;
+      let position = tableTop + 25;
+      let subtotal = 0;
+
+      items.forEach((item) => {
+        i++;
+        const itemTotal = item.cartQuantity * item.perUnitPrice;
+        subtotal += itemTotal;
+
+        doc.text(i, itemCodeX, position);
+        doc.text(item.itemName, descriptionX, position);
+        doc.text(item.cartQuantity, quantityX, position);
+        doc.text(`৳${item.perUnitPrice}`, unitPriceX, position);
+        doc.text(`৳${itemTotal}`, lineTotalX, position);
+
+        position += 20;
+      });
+
+      // ----- Totals -----
+      const tax = subtotal * 0.05; // example 5% tax
+      const grandTotal = subtotal + tax;
+
+      doc
+        .fontSize(12)
+        .text(`Subtotal: ৳${subtotal.toFixed(2)}`, { align: "right" })
+        .text(`Tax (5%): ৳${tax.toFixed(2)}`, { align: "right" })
+        .text(`Total: ৳${grandTotal.toFixed(2)}`, { align: "right" })
+        .moveDown();
+
+      // Footer
+      doc
+        .fontSize(12)
+        .fillColor("gray")
+        .text(
+          "Thank you for your purchase! We hope to see you again.",
+          50,
+          700,
+          { align: "center", width: 500 }
+        );
+
+      doc.end();
+
+      res.send({ success: true, message: "Professional invoice generated", invoiceUrl: `/invoices/invoice_${transactionId}.pdf` });
+    });
+
+    app.get("/allOrders", async (req, res) => {
+      const result = await ordersCollection.find().toArray()
+      res.send(result)
+    })
+
+    // 4. Serve invoices statically
+    app.use("/invoices", express.static(path.join(process.cwd(), "invoices")));
 
 
 
