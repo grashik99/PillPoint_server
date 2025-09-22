@@ -72,6 +72,7 @@ const categoryCollection = client.db("PillPoint").collection("category");
 const companyCollection = client.db("PillPoint").collection("company");
 const medicineCollection = client.db("PillPoint").collection("medicine");
 const ordersCollection = client.db("PillPoint").collection("orders");
+const bannerCollection = client.db("PillPoint").collection("banner");
 
 
 async function run() {
@@ -457,7 +458,7 @@ async function run() {
 
       const result = await ordersCollection.updateOne(
         { _id: new ObjectId(id) },
-        { $set: { status: true } } 
+        { $set: { status: true } }
       );
 
       res.send({ success: true, result });
@@ -465,6 +466,69 @@ async function run() {
 
     // 4. Serve invoices statically
     app.use("/invoices", express.static(path.join(process.cwd(), "invoices")));
+
+
+
+    // Banner Api
+    app.post("/bannerReq", async (req, res) => {
+      try {
+        const medicineId = req.body._id;
+        if (!medicineId) {
+          return res.status(400).json({ message: "Medicine ID is required" });
+        }
+
+        // Check if the medicine ID is already in the banner collection
+        const existing = await bannerCollection.findOne({ id: medicineId });
+
+        if (existing) {
+          return res.status(200).json({ status: "already have", data: existing });
+        }
+
+        // If not exists, insert
+        const bannerItem = {
+          id: medicineId,
+          approval: false,
+          createdAt: new Date(),
+        };
+
+        const result = await bannerCollection.insertOne(bannerItem);
+
+        res.status(201).json({ status: "added", data: result });
+      } catch (err) {
+        console.error("Error inserting banner:", err);
+        res.status(500).json({ message: "Failed to insert banner" });
+      }
+    });
+
+    app.get("/banners", async (req, res) => {
+      const result = await bannerCollection.find().toArray();
+      res.send(result);
+    })
+
+    app.patch("/bannerReq/:id/approval", async (req, res) => {
+      try {
+        const bannerId = req.params.id;
+
+        // Find the banner item
+        const bannerItem = await bannerCollection.findOne({ _id: new ObjectId(bannerId) });
+
+        if (!bannerItem) {
+          return res.status(404).json({ message: "Banner item not found" });
+        }
+
+        // Toggle approval
+        const updated = await bannerCollection.updateOne(
+          { _id: new ObjectId(bannerId) },
+          { $set: { approval: !bannerItem.approval } }
+        );
+
+        res.json({ success: true, updated: { ...bannerItem, approval: !bannerItem.approval } });
+      } catch (err) {
+        console.error(err);
+        res.status(500).json({ message: "Failed to toggle approval" });
+      }
+    });
+
 
 
 
