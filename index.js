@@ -411,8 +411,8 @@ async function run() {
         doc.text(i, itemCodeX, position);
         doc.text(item.itemName, descriptionX, position);
         doc.text(item.cartQuantity, quantityX, position);
-        doc.text(`৳${item.perUnitPrice}`, unitPriceX, position);
-        doc.text(`৳${itemTotal}`, lineTotalX, position);
+        doc.text(`Tk: ${item.perUnitPrice}`, unitPriceX, position);
+        doc.text(`Tk: ${itemTotal}`, lineTotalX, position);
 
         position += 20;
       });
@@ -423,9 +423,9 @@ async function run() {
 
       doc
         .fontSize(12)
-        .text(`Subtotal: ৳${subtotal.toFixed(2)}`, { align: "right" })
-        .text(`Tax (5%): ৳${tax.toFixed(2)}`, { align: "right" })
-        .text(`Total: ৳${grandTotal.toFixed(2)}`, { align: "right" })
+        .text(`Subtotal: Tk: ${subtotal.toFixed(2)}`, { align: "right" })
+        .text(`Tax (5%): Tk: ${tax.toFixed(2)}`, { align: "right" })
+        .text(`Total: Tk: ${grandTotal.toFixed(2)}`, { align: "right" })
         .moveDown();
 
       // Footer
@@ -448,6 +448,20 @@ async function run() {
       const result = await ordersCollection.find().toArray()
       res.send(result)
     })
+
+    // Accept Payment
+
+    app.patch("/orders/:id/toggle", async (req, res) => {
+      const { id } = req.params;
+      const user = await ordersCollection.findOne({ _id: new ObjectId(id) });
+
+      const result = await ordersCollection.updateOne(
+        { _id: new ObjectId(id) },
+        { $set: { status: true } } 
+      );
+
+      res.send({ success: true, result });
+    });
 
     // 4. Serve invoices statically
     app.use("/invoices", express.static(path.join(process.cwd(), "invoices")));
