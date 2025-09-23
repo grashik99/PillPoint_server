@@ -77,7 +77,7 @@ const bannerCollection = client.db("PillPoint").collection("banner");
 
 async function run() {
   try {
-    await client.connect();
+    // await client.connect();
 
     app.get("/", (req, res) => {
       return res.send("Hello Sir This from PillPoint")
@@ -538,7 +538,7 @@ async function run() {
 
 
 
-    await client.db("admin").command({ ping: 1 });
+    // await client.db("admin").command({ ping: 1 });
     // console.log("Pinged your deployment. You successfully connected to MongoDB!");
   } finally {
     // await client.close();
