@@ -1,4 +1,4 @@
-// Import dependencies
+
 const express = require('express');
 const cors = require('cors');
 const Stripe = require('stripe')
@@ -8,18 +8,18 @@ const path = require('path')
 const { MongoClient, ServerApiVersion, ObjectId } = require('mongodb');
 require('dotenv').config();
 
-// Initialize Express app
+
 const app = express();
 const port = process.env.PORT || 5000;
 
-// Middleware
+
 app.use(cors());
 app.use(express.json());
 
-// Payment api
+
 const stripe = new Stripe(process.env.STRIPE_SEC_KEY);
 
-// firebase admin setup
+
 var admin = require("firebase-admin");
 
 var serviceAccount = require("./firebase_secrate_key.json");
@@ -57,7 +57,7 @@ const verifyToken = async (req, res, next) => {
 
 
 const uri = process.env.MONGODB_URI;
-// Create a MongoClient with a MongoClientOptions object to set the Stable API version
+
 const client = new MongoClient(uri, {
   serverApi: {
     version: ServerApiVersion.v1,
@@ -66,7 +66,7 @@ const client = new MongoClient(uri, {
   }
 });
 
-// Users Collection:
+
 const usersCollection = client.db("PillPoint").collection("users");
 const categoryCollection = client.db("PillPoint").collection("category");
 const companyCollection = client.db("PillPoint").collection("company");
@@ -83,7 +83,7 @@ async function run() {
       return res.send("Hello Sir This from PillPoint")
     })
 
-    // Create a user
+    
     app.post('/users', async (req, res) => {
 
       const { email } = req.body;
@@ -98,7 +98,7 @@ async function run() {
       res.send(result)
     })
 
-    // Update user information
+    
     app.patch("/updateUser", async (req, res) => {
       const filter = { email: req.body.email }
 
@@ -539,7 +539,7 @@ async function run() {
 
 
     await client.db("admin").command({ ping: 1 });
-    console.log("Pinged your deployment. You successfully connected to MongoDB!");
+    // console.log("Pinged your deployment. You successfully connected to MongoDB!");
   } finally {
     // await client.close();
   }
@@ -548,5 +548,5 @@ run().catch(console.dir);
 
 
 app.listen(port, () => {
-  console.log(`✅ Server is running at http://localhost:${port}`);
+  // console.log(`✅ Server is running at http://localhost:${port}`);
 });
